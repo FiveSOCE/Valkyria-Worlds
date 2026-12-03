@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 /** Runs with the server fully stopped, under the same exclusive launcher lock. */
 public final class OfflineWorlds {
  private final Path root,home,templates,journal;
- private static final Set<String> OMIT=Set.of("session.lock","playerdata","stats","advancements");
+ private static final Set<String> OMIT=Set.of("session.lock","playerdata","stats","advancements","players","paper-world.yml");
  private OfflineWorlds(Path root)throws IOException{
   this.root=root.toRealPath();
   home=this.root.resolve("plugins/ValkyriaWorlds");
@@ -45,7 +45,7 @@ public final class OfflineWorlds {
    @Override public FileVisitResult preVisitDirectory(Path dir,BasicFileAttributes a)throws IOException{
     if(Files.isSymbolicLink(dir))throw new IOException("Symlink rejected: "+dir);
     Path relative=old.relativize(dir);
-    if(!dir.equals(old)&&Set.of("playerdata","stats","advancements").contains(dir.getFileName().toString())){
+    if(!dir.equals(old)&&Set.of("playerdata","stats","advancements","players").contains(dir.getFileName().toString())){
      Path destination=stage.resolve(relative);
      Files.createDirectories(destination.getParent());
      Files.walkFileTree(dir,new SimpleFileVisitor<Path>(){
@@ -64,6 +64,10 @@ public final class OfflineWorlds {
    }
    @Override public FileVisitResult visitFile(Path f,BasicFileAttributes a)throws IOException{
     if(Files.isSymbolicLink(f))throw new IOException("Symlink rejected: "+f);
+    if(f.getFileName().toString().equals("paper-world.yml")||f.getFileName().toString().equals("uid.dat")){
+     Path dest=stage.resolve(old.relativize(f));Files.createDirectories(dest.getParent());
+     Files.copy(f,dest,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.COPY_ATTRIBUTES);
+    }
     return FileVisitResult.CONTINUE;
    }
   });
@@ -82,7 +86,18 @@ public final class OfflineWorlds {
    }
   }return HexFormat.of().formatHex(d.digest());
  }
+ static void checkNested(Path p)throws IOException{
+  Path dims=p.resolve("dimensions");
+  if(!Files.exists(dims,LinkOption.NOFOLLOW_LINKS))return;
+  if(Files.isSymbolicLink(dims)||!Files.isDirectory(dims))throw new IOException("Invalid dimensions directory: "+dims);
+  try(var ns=Files.list(dims)){if(!ns.map(x->x.getFileName().toString()).collect(java.util.stream.Collectors.toSet()).equals(Set.of("minecraft")))throw new IOException("Custom dimensions are not supported in a seasonal level: "+p);}
+  Path vanilla=dims.resolve("minecraft");
+  if(Files.isSymbolicLink(vanilla)||!Files.isDirectory(vanilla))throw new IOException("Invalid minecraft dimensions: "+vanilla);
+  try(var ds=Files.list(vanilla)){if(!ds.map(x->x.getFileName().toString()).collect(java.util.stream.Collectors.toSet()).equals(Set.of("overworld","the_nether","the_end")))throw new IOException("Expected exactly three vanilla dimensions: "+p);}
+  for(String dim:List.of("overworld","the_nether","the_end"))if(!Files.isDirectory(vanilla.resolve(dim),LinkOption.NOFOLLOW_LINKS))throw new IOException("Invalid dimension: "+dim);
+ }
  private static void world(Path p)throws IOException{
+  checkNested(p);
   if(!Files.isRegularFile(p.resolve("level.dat"),LinkOption.NOFOLLOW_LINKS))throw new IOException("Missing level.dat: "+p);
  }
  static void store(Path p,Properties v)throws IOException{
@@ -125,7 +140,9 @@ public final class OfflineWorlds {
   for(String n:names){
    Path old=live(n);world(old);
    Path stage=root.resolve(".valkyria-"+op+"-"+n+"-new");safe(stage);
-   copy(template(id).resolve(n),stage);
+   Path source=template(id).resolve(n);
+   if(Files.isDirectory(old.resolve("dimensions"))!=Files.isDirectory(source.resolve("dimensions")))throw new IOException("Template and live world storage layouts differ: "+n);
+   copy(source,stage);
    if(!digest(stage).equals(m.getProperty(n)))throw new IOException("Staging verification failed: "+n);
    // Preserve the existing world identity, not a template's identity from a different server.
    Path uid=old.resolve("uid.dat");

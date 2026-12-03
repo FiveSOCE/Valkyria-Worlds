@@ -26,10 +26,36 @@ public final class WorldsPlugin extends JavaPlugin implements Listener {
   for(String name:getConfig().getStringList("protected-worlds"))protectedNames.add(name.toLowerCase(Locale.ROOT));
   for(String s:n){
    if(!s.matches("[A-Za-z0-9_-]{1,64}")||protectedNames.contains(s.toLowerCase(Locale.ROOT))||Set.of("plugins","config","logs","libraries","versions","cache","backups").contains(s.toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Protected or invalid world: "+s);
-   World w=Bukkit.getWorld(s);
-   if(w==null||!w.getWorldFolder().toPath().toAbsolutePath().normalize().equals(Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize().resolve(s)))throw new IllegalArgumentException("Expected loaded standalone world directory: "+s);
+   Path base=Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize().resolve(s);
+   Path dimensions=base.resolve("dimensions");
+   if(Files.isDirectory(dimensions)){
+    validateNested(base,protectedNames);
+   }else{
+    World w=Bukkit.getWorld(s);
+    if(w==null||!w.getWorldFolder().toPath().toAbsolutePath().normalize().equals(base))throw new IllegalArgumentException("Expected loaded standalone world directory: "+s);
+   }
   }
   return n;
+ }
+ private void validateNested(Path base,Set<String> protectedNames){
+  if(!Files.isRegularFile(base.resolve("level.dat")))throw new IllegalArgumentException("Missing level.dat: "+base);
+  Set<Path> expected=new HashSet<>();
+  for(String dim:List.of("overworld","the_nether","the_end")){
+   Path path=base.resolve("dimensions/minecraft").resolve(dim);
+   if(!Files.isDirectory(path))throw new IllegalArgumentException("Missing dimension: "+path);
+   expected.add(path);
+  }
+  Set<Path> loaded=new HashSet<>();
+  for(World w:Bukkit.getWorlds()){
+   Path folder=w.getWorldFolder().toPath().toAbsolutePath().normalize();
+   if(folder.startsWith(base)){
+    if(protectedNames.contains(w.getName().toLowerCase(Locale.ROOT))||protectedNames.contains(w.getKey().toString().toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Protected dimension in selected level: "+w.getName());
+    if(!expected.contains(folder))throw new IllegalArgumentException("Unexpected loaded dimension: "+folder);
+    loaded.add(folder);
+   }
+  }
+  if(!loaded.equals(expected))throw new IllegalArgumentException("Expected all three loaded dimensions under "+base+"; found "+loaded);
+  try{OfflineWorlds.checkNested(base);}catch(java.io.IOException e){throw new IllegalArgumentException(e.getMessage(),e);}
  }
  private String selected(){
   String t=getConfig().getString("active-template","");
@@ -83,8 +109,9 @@ public final class WorldsPlugin extends JavaPlugin implements Listener {
  public void validateSeasonReset(String target,String season)throws Exception{
   if(!Bukkit.isPrimaryThread()||!Bukkit.getOnlinePlayers().isEmpty()||!SEASON_TARGETS.contains(target)||season==null||!season.matches("[A-Za-z0-9_-]{1,48}"))throw new IllegalStateException("Invalid world reset");
   List<String> n=targets();
+  Path container=Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
   for(World.Environment env:List.of(World.Environment.NORMAL,World.Environment.NETHER,World.Environment.THE_END))
-   if(n.stream().map(Bukkit::getWorld).noneMatch(w->w!=null&&w.getEnvironment()==env))throw new IllegalStateException("Missing explicitly selected standalone seasonal dimension "+env);
+   if(Bukkit.getWorlds().stream().noneMatch(w->w.getEnvironment()==env&&n.stream().anyMatch(name->w.getWorldFolder().toPath().toAbsolutePath().normalize().startsWith(container.resolve(name)))))throw new IllegalStateException("Missing explicitly selected seasonal dimension "+env);
   if(!Files.isRegularFile(home.resolve("templates").resolve(selected()).resolve("manifest.properties")))throw new IllegalStateException("Template missing");
   if(locked)throw new IllegalStateException("Resolve outstanding world restore first");
  }

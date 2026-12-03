@@ -1,4 +1,4 @@
-# Explicit seasonal world names, including the primary level if desired.
+# 26.1+: list the level folder once, e.g. [MiraF]. Older Paper: list standalone worlds.
 active-template: factions-original
 worlds: []
 # Worlds on this list can never be selected for restoration.

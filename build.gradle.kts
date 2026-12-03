@@ -1,6 +1,6 @@
 plugins { java }
 group = "com.valkyria"
-version = "0.1.1"
+version = "0.1.2"
 repositories { mavenCentral(); maven("https://repo.papermc.io/repository/maven-public/") }
 val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("1.21.11-R0.1-SNAPSHOT")
 val compileJavaVersion = providers.gradleProperty("compileJavaVersion").map(String::toInt).orElse(21)
