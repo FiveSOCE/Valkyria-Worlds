@@ -4,9 +4,11 @@ Immutable master-map capture and verified offline restoration for Valkyria seaso
 
 ## Downloads and compatibility
 
-| Server target | Java | Final JAR |
-| --- | --- | --- |
-| Paper 1.21.11–26.3 | Java 21 baseline; 26.3 requires Java 25 | `ValkyriaWorlds_1.21.11-26.3.jar` |
+| Server target | Java | Final JAR name | Download |
+| --- | --- | --- | --- |
+| Paper 1.21.11–26.3 | Java 21 baseline; 26.3 requires Java 25 | `ValkyriaWorlds_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-Worlds/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaWorlds_1.21.11-26.3.jar) |
+
+**Build status:** v0.1.0 has passed Paper 1.21.11 and 26.3 API compilation checks and the release verification job. Published as an experimental prerelease. In-game runtime testing remains outstanding. Offline capture, restoration, rollback and integrity smoke tests passed.
 
 [Build status](https://github.com/FiveSOCE/Valkyria-worlds/actions) · [Releases](https://github.com/FiveSOCE/Valkyria-worlds/releases)
 
