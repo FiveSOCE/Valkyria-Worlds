@@ -13,7 +13,7 @@ public final class WorldsPlugin extends JavaPlugin implements Listener {
  private String preview;
  @Override public void onEnable(){
   saveDefaultConfig();home=getDataFolder().toPath();
-  locked=Files.exists(home.resolve("restore.properties"))||Files.exists(home.resolve("reset-request.txt"));
+  locked=Files.exists(home.resolve("restore.properties"))||Files.exists(home.resolve("reset-request.txt"))||Files.exists(home.resolve("season-request.properties"));
   Bukkit.getPluginManager().registerEvents(this,this);
   if(locked)getLogger().warning("World restore pending; player access blocked.");
  }
@@ -72,5 +72,36 @@ public final class WorldsPlugin extends JavaPlugin implements Listener {
    }
   }catch(Exception e){s.sendMessage("ValkyriaWorlds: "+e.getMessage());}
   return true;
+ }
+
+ private static final Set<String> SEASON_TARGETS=Set.of("OVERWORLD","NETHER","END");
+ private Properties receipt()throws Exception{
+  Properties p=new Properties();Path f=home.resolve("season-receipt.properties");
+  if(Files.exists(f))try(var in=Files.newInputStream(f)){p.load(in);}return p;
+ }
+ public void validateSeasonReset(String target,String season)throws Exception{
+  if(!Bukkit.isPrimaryThread()||!Bukkit.getOnlinePlayers().isEmpty()||!SEASON_TARGETS.contains(target)||season==null||!season.matches("[A-Za-z0-9_-]{1,48}"))throw new IllegalStateException("Invalid world reset");
+  List<String> n=targets();
+  for(World.Environment env:List.of(World.Environment.NORMAL,World.Environment.NETHER,World.Environment.THE_END))
+   if(n.stream().map(Bukkit::getWorld).noneMatch(w->w!=null&&w.getEnvironment()==env))throw new IllegalStateException("Missing seasonal dimension "+env);
+  if(!Files.isRegularFile(home.resolve("templates").resolve(selected()).resolve("manifest.properties")))throw new IllegalStateException("Template missing");
+  if(locked)throw new IllegalStateException("Resolve outstanding world restore first");
+ }
+ public boolean seasonRestoreComplete(String season)throws Exception{
+  Properties r=receipt();
+  return !locked&&season.equals(r.getProperty("season"))&&selected().equals(r.getProperty("template"))&&new HashSet<>(targets()).equals(new HashSet<>(Arrays.asList(r.getProperty("worlds","").split(","))));
+ }
+ public void requestSeasonRestore(String season)throws Exception{
+  validateSeasonReset("OVERWORLD",season);
+  if(seasonRestoreComplete(season))return;
+  Files.write(home.resolve("world-targets.txt"),targets());
+  Properties request=new Properties();request.setProperty("season",season);request.setProperty("template",selected());request.setProperty("worlds",String.join(",",targets()));
+  OfflineWorlds.store(home.resolve("season-request.properties"),request);
+  locked=true;
+  Bukkit.getScheduler().runTask(this,Bukkit::shutdown);
+ }
+ public void resetSeasonData(String target,String season)throws Exception{
+  validateSeasonReset(target,season);
+  if(!seasonRestoreComplete(season))throw new IllegalStateException("Offline world restoration required");
  }
 }

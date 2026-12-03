@@ -56,7 +56,7 @@ public final class OfflineWorlds {
  private static void world(Path p)throws IOException{
   if(!Files.isRegularFile(p.resolve("level.dat"),LinkOption.NOFOLLOW_LINKS))throw new IOException("Missing level.dat: "+p);
  }
- private static void store(Path p,Properties v)throws IOException{
+ static void store(Path p,Properties v)throws IOException{
   Path t=Files.createTempFile(p.getParent(),".journal-",".tmp");
   try{try(FileOutputStream out=new FileOutputStream(t.toFile())){v.store(out,null);out.getFD().sync();}Files.move(t,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(t);}
  }
@@ -104,6 +104,7 @@ public final class OfflineWorlds {
     if(!Files.isRegularFile(uid,LinkOption.NOFOLLOW_LINKS)||Files.size(uid)!=16)throw new IOException("Invalid world UUID: "+n);
     Files.copy(uid,stage.resolve("uid.dat"),StandardCopyOption.REPLACE_EXISTING);
    }
+   j.setProperty("digest."+n,digest(stage));
   }
   j.setProperty("phase","SWAPPING");store(journal,j);
   for(String n:names){
@@ -152,6 +153,21 @@ public final class OfflineWorlds {
     case "capture" -> {if(args.length!=3)throw new IllegalArgumentException("Template required");w.capture(args[2]);}
     case "verify" -> {if(args.length!=3)throw new IllegalArgumentException("Template required");w.verify(args[2]);System.out.println("Verified "+args[2]);}
     case "restore" -> {if(args.length!=3)throw new IllegalArgumentException("Template required");w.restore(args[2]);}
+    case "season-restore" -> {
+      Path request=w.home.resolve("season-request.properties");Properties req=read(request);
+      String season=req.getProperty("season",""),id=req.getProperty("template","");
+      if(!season.matches("[A-Za-z0-9_-]{1,48}")||!new HashSet<>(w.configured()).equals(new HashSet<>(Arrays.asList(req.getProperty("worlds","").split(",")))))throw new IOException("Invalid season request");
+      if(!Files.exists(w.journal))w.restore(id);
+      Properties j=read(w.journal);
+      if(!"COMPLETE".equals(j.getProperty("phase"))||!id.equals(j.getProperty("template")))throw new IOException("Incomplete or mismatched restoration");
+      for(String n:w.configured()){
+       Path old=w.live(n);world(old);
+       String expected=j.getProperty("digest."+n);
+       if(expected==null||!expected.equals(digest(old)))throw new IOException("Restored world verification failed: "+n);
+      }
+      req.setProperty("operation",j.getProperty("operation"));store(w.home.resolve("season-receipt.properties"),req);
+      w.finish();Files.delete(request);
+    }
     case "rollback" -> w.rollback();
     case "finish" -> w.finish();
     default -> throw new IllegalArgumentException("Unknown operation");
