@@ -1,5 +1,5 @@
-# Explicitly register seasonal worlds before use.
-# Primary worlds are intentionally not supported by this initial implementation.
+# Explicit seasonal world names, including the primary level if desired.
 active-template: factions-original
 worlds: []
-# example: [factions, factions_nether, factions_end]
+# Worlds on this list can never be selected for restoration.
+protected-worlds: []

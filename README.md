@@ -8,17 +8,17 @@ Immutable master-map capture and verified offline restoration for Valkyria seaso
 | --- | --- | --- | --- |
 | Paper 1.21.11–26.3 | Java 21 baseline; 26.3 requires Java 25 | `ValkyriaWorlds_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-Worlds/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaWorlds_1.21.11-26.3.jar) |
 
-**Build status:** Modern build passed ([CI run 47097318218](https://github.com/FiveSOCE/Valkyria-Worlds/actions/runs/47097318218), source `6db92d1`). Published JAR SHA-256: `003948ca7d8b90ce532656eb83ab86103568bfbce48a7768edfb20911b015981`. Live integration testing remains outstanding.
+**Build status:** v0.1.1 primary-world support pending CI; download remains previous build until publication.
 
 [Build status](https://github.com/FiveSOCE/Valkyria-worlds/actions) · [Releases](https://github.com/FiveSOCE/Valkyria-worlds/releases)
 
 ## Dependencies
 
-Multiverse-Core required. Paper and matching Java. Linux guarded launcher requires flock; alternative host launchers must implement the same exclusive lock and block startup while a reset request or restore journal exists. Server root must also be the world container. Only standalone secondary world directories are supported; primary world and default dimension names are intentionally excluded. No direct Multiverse API calls; offline restore leaves its registrations and configuration untouched.
+Multiverse-Core required. Paper and matching Java. The supplied Java launcher and offline helper share a FileChannel lock. Server root must be the world container. Explicitly selected standalone primary and secondary worlds are supported; nested/shared dimension layouts are rejected pending runtime validation. No direct Multiverse API calls.
 
 ## Setup
 
-Configure the exact loaded seasonal world names in worlds: e.g. [factions, factions_nether, factions_end]. Default empty. Never register permanent worlds. Set active-template. Install the guarded launch script at server-root/scripts/start-guarded.sh and ensure every server launch uses it (or an equivalent lock). Stop the server completely before any offline operation.
+Configure the exact loaded seasonal world names in worlds: e.g. [factions, factions_nether, factions_end]. Default empty. Never register permanent worlds; list them under `protected-worlds`. Primary world names such as MiraF and world are permitted when explicitly selected. Set active-template. Install the guarded launch script at server-root/scripts/start-guarded.sh and ensure every server launch uses it (or an equivalent lock). Stop the server completely before any offline operation.
 
 ## Capture
 
@@ -48,7 +48,7 @@ rm plugins/ValkyriaWorlds/reset-request.txt
 
 Start with guarded launcher. Retired worlds are retained for operator review and manual cleanup; no recursive deletion is implemented. If interrupted, keep the server stopped and use the offline rollback command instead of finish, then review the request before removing it. Do not run an unguarded server during any operation.
 
-Restoration stages and verifies copies before swapping directories using same-filesystem atomic renames. The existing live uid.dat is preserved. Template files are never loaded directly. No plugin data, Multiverse configs or portal registrations are modified. Portal destinations and world-specific plugin caches require runtime verification.
+Restoration stages and verifies copies before swapping directories using same-filesystem atomic renames. The existing live uid.dat and current playerdata, stats and advancements directories are preserved in the staged world; Core owns seasonal inventory and XP reset. Template files are never loaded directly. No plugin data, Multiverse configs or portal registrations are modified. Portal destinations and world-specific plugin caches require runtime verification.
 
 ## Commands
 
@@ -56,10 +56,10 @@ Restoration stages and verifies copies before swapping directories using same-fi
 
 ## Development status
 
-Initial manual offline workflow only. Automatic launcher orchestration, direct Seasons reset-handler integration, direct Multiverse API validation, nested dimension layout support and live server testing are outstanding. The helper does not establish an OS sandbox; operator must use the guarded launcher and protect template directory permissions.
+Manual offline workflow with Seasons integration. Nested/shared dimension layout support, direct Multiverse API validation and live server testing remain outstanding. The helper does not establish an OS sandbox; operator must use the guarded launcher and protect template directory permissions.
 
 ## Seasons integration (modern build)
 
-Season-bound request and verified completion receipt. After shutdown run `java -jar plugins/ValkyriaWorlds_1.21.11-26.3.jar . season-restore` before restart. The launcher flock and Java FileChannel lock may not interoperate; independently enforce full server shutdown and exclusive access. Full workflow untested.
+Season-bound request and verified completion receipt. After shutdown run `java -jar plugins/ValkyriaWorlds_1.21.11-26.3.jar . season-restore` before restart. The updated launcher uses the same Java FileChannel lock as the offline helper; all server starts must use it for mutual exclusion. On managed hosts without custom startup commands, independently ensure the server is fully stopped and cannot restart during offline operations. Full workflow untested.
 
 Use only on a disposable staging server until full integration testing passes.

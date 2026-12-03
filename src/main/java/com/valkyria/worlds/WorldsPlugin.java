@@ -22,9 +22,10 @@ public final class WorldsPlugin extends JavaPlugin implements Listener {
  private List<String> targets(){
   List<String> n=getConfig().getStringList("worlds");
   if(n.isEmpty()||new HashSet<>(n).size()!=n.size())throw new IllegalArgumentException("Configure unique seasonal world names first");
-  String primary=Bukkit.getWorlds().getFirst().getName();
+  Set<String> protectedNames=new HashSet<>();
+  for(String name:getConfig().getStringList("protected-worlds"))protectedNames.add(name.toLowerCase(Locale.ROOT));
   for(String s:n){
-   if(!s.matches("[A-Za-z0-9_-]{1,64}")||s.equalsIgnoreCase(primary)||Set.of("world","world_nether","world_the_end","plugins","config","logs","libraries","versions","cache","backups").contains(s.toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Protected or invalid world: "+s);
+   if(!s.matches("[A-Za-z0-9_-]{1,64}")||protectedNames.contains(s.toLowerCase(Locale.ROOT))||Set.of("plugins","config","logs","libraries","versions","cache","backups").contains(s.toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Protected or invalid world: "+s);
    World w=Bukkit.getWorld(s);
    if(w==null||!w.getWorldFolder().toPath().toAbsolutePath().normalize().equals(Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize().resolve(s)))throw new IllegalArgumentException("Expected loaded standalone world directory: "+s);
   }
@@ -83,7 +84,7 @@ public final class WorldsPlugin extends JavaPlugin implements Listener {
   if(!Bukkit.isPrimaryThread()||!Bukkit.getOnlinePlayers().isEmpty()||!SEASON_TARGETS.contains(target)||season==null||!season.matches("[A-Za-z0-9_-]{1,48}"))throw new IllegalStateException("Invalid world reset");
   List<String> n=targets();
   for(World.Environment env:List.of(World.Environment.NORMAL,World.Environment.NETHER,World.Environment.THE_END))
-   if(n.stream().map(Bukkit::getWorld).noneMatch(w->w!=null&&w.getEnvironment()==env))throw new IllegalStateException("Missing seasonal dimension "+env);
+   if(n.stream().map(Bukkit::getWorld).noneMatch(w->w!=null&&w.getEnvironment()==env))throw new IllegalStateException("Missing explicitly selected standalone seasonal dimension "+env);
   if(!Files.isRegularFile(home.resolve("templates").resolve(selected()).resolve("manifest.properties")))throw new IllegalStateException("Template missing");
   if(locked)throw new IllegalStateException("Resolve outstanding world restore first");
  }

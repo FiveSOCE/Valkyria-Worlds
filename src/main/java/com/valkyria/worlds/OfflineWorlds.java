@@ -18,7 +18,7 @@ public final class OfflineWorlds {
   templates=home.resolve("templates");journal=home.resolve("restore.properties");
   safe(home);safe(templates);Files.createDirectories(templates);
  }
- private static void name(String n){if(!n.matches("[A-Za-z0-9_-]{1,64}")||Set.of("plugins","world","world_nether","world_the_end","logs","config","libraries","versions","cache","backups").contains(n.toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Invalid or protected name: "+n);}
+ private static void name(String n){if(!n.matches("[A-Za-z0-9_-]{1,64}")||Set.of("plugins","logs","config","libraries","versions","cache","backups").contains(n.toLowerCase(Locale.ROOT)))throw new IllegalArgumentException("Invalid or protected name: "+n);}
  private void safe(Path p)throws IOException{
   if(!p.normalize().startsWith(root))throw new IOException("Path outside server");
   Path q=root;for(Path part:root.relativize(p.normalize())){q=q.resolve(part);if(Files.isSymbolicLink(q))throw new IOException("Symbolic link rejected: "+q);}
@@ -35,6 +35,35 @@ public final class OfflineWorlds {
    @Override public FileVisitResult visitFile(Path f,BasicFileAttributes a)throws IOException{
     if(!a.isRegularFile()||Files.isSymbolicLink(f))throw new IOException("Unsupported file: "+f);
     if(!OMIT.contains(f.getFileName().toString()))Files.copy(f,to.resolve(from.relativize(f)),StandardCopyOption.COPY_ATTRIBUTES);
+    return FileVisitResult.CONTINUE;
+   }
+  });
+ }
+ private static void preservePlayerRecords(Path old,Path stage)throws IOException{
+  // Copy current permanent player records, never the captured versions.
+  Files.walkFileTree(old,new SimpleFileVisitor<Path>(){
+   @Override public FileVisitResult preVisitDirectory(Path dir,BasicFileAttributes a)throws IOException{
+    if(Files.isSymbolicLink(dir))throw new IOException("Symlink rejected: "+dir);
+    Path relative=old.relativize(dir);
+    if(!dir.equals(old)&&Set.of("playerdata","stats","advancements").contains(dir.getFileName().toString())){
+     Path destination=stage.resolve(relative);
+     Files.createDirectories(destination.getParent());
+     Files.walkFileTree(dir,new SimpleFileVisitor<Path>(){
+      @Override public FileVisitResult preVisitDirectory(Path d,BasicFileAttributes attrs)throws IOException{
+       if(Files.isSymbolicLink(d))throw new IOException("Symlink rejected: "+d);
+       Files.createDirectory(destination.resolve(dir.relativize(d)));return FileVisitResult.CONTINUE;
+      }
+      @Override public FileVisitResult visitFile(Path f,BasicFileAttributes attrs)throws IOException{
+       if(!attrs.isRegularFile()||Files.isSymbolicLink(f))throw new IOException("Unsupported player record: "+f);
+       Files.copy(f,destination.resolve(dir.relativize(f)),StandardCopyOption.COPY_ATTRIBUTES);return FileVisitResult.CONTINUE;
+      }
+     });
+     return FileVisitResult.SKIP_SUBTREE;
+    }
+    return FileVisitResult.CONTINUE;
+   }
+   @Override public FileVisitResult visitFile(Path f,BasicFileAttributes a)throws IOException{
+    if(Files.isSymbolicLink(f))throw new IOException("Symlink rejected: "+f);
     return FileVisitResult.CONTINUE;
    }
   });
@@ -104,6 +133,7 @@ public final class OfflineWorlds {
     if(!Files.isRegularFile(uid,LinkOption.NOFOLLOW_LINKS)||Files.size(uid)!=16)throw new IOException("Invalid world UUID: "+n);
     Files.copy(uid,stage.resolve("uid.dat"),StandardCopyOption.REPLACE_EXISTING);
    }
+   preservePlayerRecords(old,stage);
    j.setProperty("digest."+n,digest(stage));
   }
   j.setProperty("phase","SWAPPING");store(journal,j);
@@ -150,6 +180,14 @@ public final class OfflineWorlds {
   try(FileChannel ch=FileChannel.open(lock,StandardOpenOption.CREATE,StandardOpenOption.WRITE);FileLock held=ch.tryLock()){
    if(held==null)throw new IOException("Server or another operation holds launcher lock");
    switch(args[1]){
+    case "launch" -> {
+      if(Files.exists(w.journal)||Files.exists(w.home.resolve("season-request.properties"))||Files.exists(w.home.resolve("reset-request.txt")))throw new IOException("World restore pending; launch blocked");
+      if(args.length<3)throw new IllegalArgumentException("Paper JAR required");
+      List<String> cmd=new ArrayList<>();cmd.add(Path.of(System.getProperty("java.home"),"bin","java").toString());cmd.add("-jar");cmd.add(args[2]);cmd.addAll(Arrays.asList(args).subList(3,args.length));
+      Process child=new ProcessBuilder(cmd).directory(w.root.toFile()).inheritIO().start();
+      Thread hook=new Thread(()->{child.destroy();try{child.waitFor();}catch(InterruptedException e){Thread.currentThread().interrupt();}});Runtime.getRuntime().addShutdownHook(hook);
+      int exit=child.waitFor();Runtime.getRuntime().removeShutdownHook(hook);if(exit!=0)throw new IOException("Paper exited "+exit);
+    }
     case "capture" -> {if(args.length!=3)throw new IllegalArgumentException("Template required");w.capture(args[2]);}
     case "verify" -> {if(args.length!=3)throw new IllegalArgumentException("Template required");w.verify(args[2]);System.out.println("Verified "+args[2]);}
     case "restore" -> {if(args.length!=3)throw new IllegalArgumentException("Template required");w.restore(args[2]);}
