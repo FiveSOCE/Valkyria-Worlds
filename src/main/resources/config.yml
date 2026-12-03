@@ -1,0 +1,5 @@
+# Explicitly register seasonal worlds before use.
+# Primary worlds are intentionally not supported by this initial implementation.
+active-template: factions-original
+worlds: []
+# example: [factions, factions_nether, factions_end]

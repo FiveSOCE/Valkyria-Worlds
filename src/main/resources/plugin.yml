@@ -1,0 +1,13 @@
+name: ValkyriaWorlds
+version: 0.1.0
+main: com.valkyria.worlds.WorldsPlugin
+api-version: '1.21'
+depend: [Multiverse-Core]
+softdepend: [ValkyriaSeasons]
+commands:
+  vworlds:
+    description: Manage immutable world templates and offline restoration
+    permission: valkyriaworlds.admin
+permissions:
+  valkyriaworlds.admin:
+    default: op
