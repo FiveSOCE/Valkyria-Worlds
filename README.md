@@ -8,7 +8,7 @@ Immutable master-map capture and verified offline restoration for Valkyria seaso
 | --- | --- | --- | --- |
 | Paper 1.21.11–26.3 | Java 21 baseline; 26.3 requires Java 25 | `ValkyriaWorlds_1.21.11-26.3.jar` | [Download modern JAR](https://github.com/FiveSOCE/Valkyria-Worlds/releases/download/valkyria-modern-1.21.11-26.3/ValkyriaWorlds_1.21.11-26.3.jar) |
 
-**Build status:** v0.1.0 has passed Paper 1.21.11 and 26.3 API compilation checks and the release verification job. Published as an experimental prerelease. In-game runtime testing remains outstanding. Offline capture, restoration, rollback and integrity smoke tests passed.
+**Build status:** Modern build passed ([CI run 47097318218](https://github.com/FiveSOCE/Valkyria-Worlds/actions/runs/47097318218), source `6db92d1`). Published JAR SHA-256: `003948ca7d8b90ce532656eb83ab86103568bfbce48a7768edfb20911b015981`. Live integration testing remains outstanding.
 
 [Build status](https://github.com/FiveSOCE/Valkyria-worlds/actions) · [Releases](https://github.com/FiveSOCE/Valkyria-worlds/releases)
 
@@ -57,3 +57,9 @@ Restoration stages and verifies copies before swapping directories using same-fi
 ## Development status
 
 Initial manual offline workflow only. Automatic launcher orchestration, direct Seasons reset-handler integration, direct Multiverse API validation, nested dimension layout support and live server testing are outstanding. The helper does not establish an OS sandbox; operator must use the guarded launcher and protect template directory permissions.
+
+## Seasons integration (modern build)
+
+Season-bound request and verified completion receipt. After shutdown run `java -jar plugins/ValkyriaWorlds_1.21.11-26.3.jar . season-restore` before restart. The launcher flock and Java FileChannel lock may not interoperate; independently enforce full server shutdown and exclusive access. Full workflow untested.
+
+Use only on a disposable staging server until full integration testing passes.
